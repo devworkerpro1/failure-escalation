@@ -1,0 +1,37 @@
+name: Pipeline
+on:
+  workflow_dispatch:
+    inputs:
+      result:
+        type: choice
+        options: [pass, fail]
+permissions:
+  issues: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ inputs.result }}" = pass
+  alert:
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github@v7
+        with:
+          script: |
+            const ok = '${{ needs.build.result }}' === 'success';
+            const r = context.repo;
+            const url = context.serverUrl + '/' + r.owner + '/' + r.repo + '/actions/runs/' + context.runId;
+            const { data } = await github.rest.issues.listForRepo({ ...r, state: 'open', labels: 'ci-failure' });
+            const i = data[0];
+            if (ok && i) {
+              await github.rest.issues.createComment({ ...r, issue_number: i.number, body: 'Recovered: ' + url });
+              await.github.rest.issues.update({ ...r, issue_number: i.number, state: 'closed' });
+            } else if (!ok && !i) {
+              await github.rest.issues.create({ ...r, title: 'CI is failing', labels: ['ci-failure'], body: 'Failure #1: ' + url });
+            } else if (!ok) {
+              const n = i.comments + 2;
+              await github.rest.issues.createComment({ ...r, issue_number: i.number, body: 'Failure #' + n + ': ' + url + (n === 3 ? ' Escalated to @' + r.owner : '') });
+              if (n === 3) await github.rest.issues.update({ ...r, issue_number: i.number, labels: ['ci-failure', 'escalated'], assignees: [r.owner] });
+            }
