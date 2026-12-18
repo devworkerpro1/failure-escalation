@@ -27,7 +27,7 @@ jobs:
             const i = data[0];
             if (ok && i) {
               await github.rest.issues.createComment({ ...r, issue_number: i.number, body: 'Recovered: ' + url });
-              await.github.rest.issues.update({ ...r, issue_number: i.number, state: 'closed' });
+              await github.rest.issues.update({ ...r, issue_number: i.number, state: 'closed' });
             } else if (!ok && !i) {
               await github.rest.issues.create({ ...r, title: 'CI is failing', labels: ['ci-failure'], body: 'Failure #1: ' + url });
             } else if (!ok) {
